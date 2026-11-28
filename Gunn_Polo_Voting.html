@@ -39,6 +39,33 @@
       margin: 0 auto;
     }
 
+    .identity-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 760px;
+      margin: 10px auto 0;
+      font-size: 13px;
+    }
+
+    .identity-label { font-weight: 700; }
+
+    .identity-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid #c9c5bd;
+      border-radius: 999px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .identity-option input {
+      margin: 0;
+      accent-color: #1d5b47;
+    }
+
     h1 {
       margin: 0;
       font-size: 19px;
@@ -74,16 +101,6 @@
       padding: 16px;
     }
 
-    .setup-note {
-      padding: 12px 14px;
-      border: 1px solid #ded9cf;
-      border-radius: 12px;
-      background: #fff;
-      color: #55524c;
-      font-size: 13px;
-      line-height: 1.45;
-    }
-
     .colour-card {
       display: grid;
       grid-template-columns: minmax(100px, 144px) minmax(0, 1fr);
@@ -103,6 +120,59 @@
       background: #f0efec;
       object-fit: cover;
       object-position: center 26%;
+    }
+
+    .photo-button {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      cursor: zoom-in;
+    }
+
+    .photo-button:focus-visible {
+      outline: 3px solid #1d5b47;
+      outline-offset: 3px;
+    }
+
+    .photo-dialog {
+      width: min(92vw, 560px);
+      max-width: 560px;
+      max-height: 92dvh;
+      padding: 8px;
+      overflow: visible;
+      border: 1px solid #d5d1c9;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, .28);
+    }
+
+    .photo-dialog::backdrop { background: rgba(0, 0, 0, .72); }
+
+    .photo-dialog img {
+      display: block;
+      width: 100%;
+      max-height: calc(92dvh - 16px);
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
+    .photo-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: 1px solid #d5d1c9;
+      border-radius: 50%;
+      background: #fff;
+      color: #242321;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
     }
 
     .colour-info {
@@ -129,12 +199,36 @@
 
     .rating-control label { font-weight: 700; }
 
-    .rating-value {
+    .rating-value,
+    .score-control output {
       min-width: 2.2em;
       color: #1d5b47;
       font-size: 18px;
       font-weight: 700;
       text-align: right;
+    }
+
+    .score-stack {
+      display: grid;
+      gap: 8px;
+    }
+
+    .score-control {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px 12px;
+      padding-top: 8px;
+      border-top: 1px solid #ece9e3;
+      font-size: 13px;
+    }
+
+    .submit-rating[hidden] { display: none !important; }
+
+    .score-control output.score-hidden {
+      filter: blur(4px);
+      opacity: .6;
+      user-select: none;
     }
 
     input[type="range"] {
@@ -148,25 +242,25 @@
 
     input[type="range"]:disabled { cursor: not-allowed; }
 
-    .score-line {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px 12px;
-      padding-top: 10px;
-      border-top: 1px solid #ece9e3;
-      color: #55524c;
+    .submit-rating {
+      justify-self: start;
+      padding: 7px 11px;
+      border: 1px solid #1d5b47;
+      border-radius: 999px;
+      background: #1d5b47;
+      color: #fff;
       font-size: 12px;
-      line-height: 1.4;
+      font-weight: 700;
+      cursor: pointer;
     }
 
-    .score-line b {
-      color: #242321;
-      font-variant-numeric: tabular-nums;
-    }
+    .submit-rating:disabled { opacity: .5; cursor: not-allowed; }
 
     @media (max-width: 480px) {
       header { padding: 12px 14px; }
       main { gap: 10px; padding: 12px; }
+      .identity-picker { gap: 6px; margin-top: 9px; }
+      .identity-option { padding: 6px 8px; }
       .colour-card {
         grid-template-columns: 104px minmax(0, 1fr);
         gap: 11px;
@@ -175,7 +269,6 @@
       .colour-photo { height: 156px; }
       .colour-info { gap: 10px; }
       .colour-name { font-size: 16px; }
-      .score-line { gap: 3px 9px; }
     }
   </style>
 </head>
@@ -185,28 +278,27 @@
       <h1>Gunn Polo Votes</h1>
       <a class="back-link" href="./index.html">Back to Gallery</a>
     </div>
+    <div class="identity-picker" role="radiogroup" aria-labelledby="identity-label">
+      <span class="identity-label" id="identity-label">Who are you?</span>
+      <label class="identity-option"><input type="radio" name="voter" value="zak"> Zak</label>
+      <label class="identity-option"><input type="radio" name="voter" value="gul"> Gul ❤️</label>
+    </div>
     <p id="connection-status" role="status" aria-live="polite">Connecting to Firebase…</p>
   </header>
 
   <main>
-    <div class="setup-note" id="setup-note">
-      The live voting connection needs the Firebase web app configuration and Realtime Database URL.
-      Enable Anonymous sign-in in Firebase Authentication. Only the first two participants can join.
-    </div>
     <section id="colour-list" aria-label="Rate selected polo colours"></section>
   </main>
 
+  <dialog class="photo-dialog" id="photo-dialog" aria-labelledby="photo-dialog-title">
+    <h2 id="photo-dialog-title" hidden>Enlarged polo photo</h2>
+    <button class="photo-close" id="photo-close" type="button" aria-label="Close enlarged photo">×</button>
+    <img id="large-photo" alt="">
+  </dialog>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import {
-      getDatabase,
-      get,
-      onValue,
-      ref,
-      runTransaction,
-      set
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getDatabase, onValue, ref, set } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
@@ -228,10 +320,14 @@
 
     const list = document.querySelector("#colour-list");
     const status = document.querySelector("#connection-status");
-    const setupNote = document.querySelector("#setup-note");
+    const identityInputs = document.querySelectorAll('input[name="voter"]');
+    const photoDialog = document.querySelector("#photo-dialog");
+    const largePhoto = document.querySelector("#large-photo");
     const cards = new Map();
+    const voterNames = { zak: "Zak", gul: "Gul ❤️" };
     let database;
-    let participantSlot;
+    let selectedPerson;
+    let votesByColour = {};
 
     function showStatus(message, isError) {
       status.textContent = message;
@@ -242,7 +338,9 @@
       const card = document.createElement("article");
       card.className = "colour-card";
       card.innerHTML = `
-        <img class="colour-photo" src="./assets/${colour.image}" alt="${colour.name} polo">
+        <button class="photo-button" type="button" aria-label="View larger ${colour.name} polo photo">
+          <img class="colour-photo" src="./assets/${colour.image}" alt="${colour.name} polo">
+        </button>
         <div class="colour-info">
           <h2 class="colour-name">${colour.name}</h2>
           <div class="rating-control">
@@ -250,12 +348,23 @@
             <output class="rating-value" for="rating-${colour.key}">5</output>
             <input id="rating-${colour.key}" type="range" min="1" max="10" step="1" value="5" aria-label="Your rating for ${colour.name}" disabled>
           </div>
-          <div class="score-line" aria-live="polite">
-            <span>You: <b data-score="you">—</b></span>
-            <span>Other: <b data-score="other">—</b></span>
-            <span>Average: <b data-score="average">—</b></span>
+          <button class="submit-rating" type="button" disabled hidden>Submit rating</button>
+          <div class="score-stack" aria-live="polite">
+            <div class="score-control" data-score-row="other">
+              <span>Other rating</span><output class="score-hidden" data-score="other" aria-label="Vote to reveal the other rating">—</output>
+            </div>
+            <div class="score-control" data-score-row="average">
+              <span>Average</span><output class="score-hidden" data-score="average" aria-label="Vote to reveal the average rating">—</output>
+            </div>
           </div>
         </div>`;
+
+      card.querySelector(".photo-button").addEventListener("click", () => {
+        const photo = card.querySelector(".colour-photo");
+        largePhoto.src = photo.src;
+        largePhoto.alt = photo.alt;
+        photoDialog.showModal();
+      });
 
       const input = card.querySelector("input");
       const output = card.querySelector("output");
@@ -263,73 +372,86 @@
         output.value = input.value;
         output.textContent = input.value;
       });
-      input.addEventListener("change", () => saveRating(colour, Number(input.value)));
+      input.addEventListener("change", () => {
+        const scores = votesByColour[colour.key] || {};
+        if (selectedPerson && Number.isInteger(scores[selectedPerson])) {
+          saveRating(colour, Number(input.value));
+        }
+      });
+      card.querySelector(".submit-rating").addEventListener("click", () => {
+        saveRating(colour, Number(input.value));
+      });
       list.append(card);
       cards.set(colour.key, card);
     }
 
-    function renderScores(votes) {
+    function renderScores(votes, resetDrafts) {
+      votesByColour = votes;
       for (const colour of colours) {
         const card = cards.get(colour.key);
         const scores = votes[colour.key] || {};
-        const ownScore = scores[String(participantSlot)];
-        const otherScore = scores[String(participantSlot === 1 ? 2 : 1)];
-        const available = [ownScore, otherScore].filter(Number.isInteger);
+        const ownScore = selectedPerson ? scores[selectedPerson] : undefined;
+        const otherPerson = selectedPerson === "zak" ? "gul" : "zak";
+        const otherScore = selectedPerson ? scores[otherPerson] : undefined;
+        const hasOwnVote = Number.isInteger(ownScore) && ownScore >= 1 && ownScore <= 10;
+        const available = [ownScore, otherScore].filter(score => Number.isInteger(score) && score >= 1 && score <= 10);
         const average = available.length
           ? (available.reduce((total, score) => total + score, 0) / available.length).toFixed(1).replace(/\.0$/, "")
           : "—";
+        const input = card.querySelector('input[type="range"]');
+        const ownOutput = card.querySelector(".rating-value");
+        const otherRow = card.querySelector('[data-score-row="other"]');
+        const averageRow = card.querySelector('[data-score-row="average"]');
+        const submitButton = card.querySelector(".submit-rating");
 
-        card.querySelector('[data-score="you"]').textContent = Number.isInteger(ownScore) ? ownScore : "—";
-        card.querySelector('[data-score="other"]').textContent = Number.isInteger(otherScore) ? otherScore : "—";
-        card.querySelector('[data-score="average"]').textContent = average;
-        if (Number.isInteger(ownScore)) {
-          const input = card.querySelector("input");
-          input.value = ownScore;
-          card.querySelector("output").value = ownScore;
-          card.querySelector("output").textContent = ownScore;
+        if (hasOwnVote || resetDrafts) {
+          input.value = hasOwnVote ? ownScore : 5;
+          ownOutput.value = input.value;
+          ownOutput.textContent = input.value;
         }
+        const otherOutput = otherRow.querySelector("output");
+        const averageOutput = averageRow.querySelector("output");
+        otherOutput.textContent = Number.isInteger(otherScore) ? otherScore : (hasOwnVote ? "—" : "??");
+        averageOutput.textContent = hasOwnVote ? average : "??";
+        otherOutput.classList.toggle("score-hidden", !hasOwnVote);
+        averageOutput.classList.toggle("score-hidden", !hasOwnVote);
+        input.disabled = !database || !selectedPerson;
+        submitButton.hidden = !database || !selectedPerson || hasOwnVote;
+        submitButton.disabled = !database || !selectedPerson;
       }
-    }
-
-    async function claimParticipantSlot(uid) {
-      const slotsRef = ref(database, "participants");
-      const currentSlots = (await getParticipantSlots(slotsRef)) || {};
-      for (const slot of [1, 2]) {
-        if (currentSlots[String(slot)] === uid) return slot;
-      }
-
-      for (const slot of [1, 2]) {
-        if (currentSlots[String(slot)]) continue;
-        const claim = await runTransaction(
-          ref(database, `participants/${slot}`),
-          currentValue => currentValue === null ? uid : undefined,
-          { applyLocally: false }
-        );
-        if (claim.committed && claim.snapshot.val() === uid) return slot;
-        const latestSlots = (await getParticipantSlots(slotsRef)) || {};
-        for (const existingSlot of [1, 2]) {
-          if (latestSlots[String(existingSlot)] === uid) return existingSlot;
-        }
-      }
-      throw new Error("Both participant places are already taken.");
-    }
-
-    async function getParticipantSlots(slotsRef) {
-      const snapshot = await get(slotsRef);
-      return snapshot.val();
     }
 
     async function saveRating(colour, score) {
-      if (!participantSlot || !database) return;
+      if (!selectedPerson || !database) return;
       try {
-        await set(ref(database, `votes/${colour.key}/${participantSlot}`), score);
-        showStatus("Your vote is saved. Scores update live.", false);
+        await set(ref(database, `votes/${colour.key}/${selectedPerson}`), score);
+        showStatus(`${voterNames[selectedPerson]}'s ${colour.name} rating saved. Scores update live.`, false);
       } catch (error) {
         showStatus(`Could not save your vote: ${error.message}`, true);
       }
     }
 
+    identityInputs.forEach(input => {
+      input.addEventListener("change", () => {
+        selectedPerson = input.value;
+        renderScores(votesByColour, true);
+        if (database) {
+          showStatus(`Connected as ${voterNames[selectedPerson]}. Scores update live.`, false);
+        } else {
+          showStatus("Firebase configuration is not set yet.", true);
+        }
+      });
+    });
+
     for (const colour of colours) makeCard(colour);
+
+    document.querySelector("#photo-close").addEventListener("click", () => photoDialog.close());
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && photoDialog.open) photoDialog.close();
+    });
+    photoDialog.addEventListener("click", event => {
+      if (event.target === photoDialog) photoDialog.close();
+    });
 
     const configReady = firebaseConfig.apiKey.startsWith("AIza")
       && firebaseConfig.databaseURL.startsWith("https://")
@@ -338,24 +460,22 @@
     if (!configReady) {
       showStatus("Firebase configuration is not set yet.", true);
     } else {
-      setupNote.hidden = true;
       const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
       database = getDatabase(app);
-
-      signInAnonymously(auth).then(async credential => {
-        participantSlot = await claimParticipantSlot(credential.user.uid);
-        for (const input of document.querySelectorAll('input[type="range"]')) input.disabled = false;
-        showStatus(`Connected as participant ${participantSlot}. Scores update live.`, false);
-        onValue(ref(database, "votes"), snapshot => {
-          renderScores(snapshot.val() || {});
-        }, error => {
-          showStatus(`Could not read live votes: ${error.message}`, true);
-        });
-      }).catch(error => {
-        showStatus(`Firebase connection failed: ${error.message}`, true);
+      onValue(ref(database, "votes"), snapshot => {
+        renderScores(snapshot.val() || {}, false);
+        showStatus(
+          selectedPerson
+            ? `Connected as ${voterNames[selectedPerson]}. Scores update live.`
+            : "Connected. Choose your name to start voting.",
+          false
+        );
+      }, error => {
+        showStatus(`Could not read live votes: ${error.message}`, true);
       });
     }
+
+    renderScores(votesByColour, true);
   </script>
 </body>
 </html>
