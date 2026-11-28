@@ -223,8 +223,6 @@
       font-size: 13px;
     }
 
-    .submit-rating[hidden] { display: none !important; }
-
     .score-control output.score-hidden {
       filter: blur(4px);
       opacity: .6;
@@ -241,20 +239,6 @@
     }
 
     input[type="range"]:disabled { cursor: not-allowed; }
-
-    .submit-rating {
-      justify-self: start;
-      padding: 7px 11px;
-      border: 1px solid #1d5b47;
-      border-radius: 999px;
-      background: #1d5b47;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .submit-rating:disabled { opacity: .5; cursor: not-allowed; }
 
     @media (max-width: 480px) {
       header { padding: 12px 14px; }
@@ -301,11 +285,11 @@
     import { getDatabase, onValue, ref, set } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const firebaseConfig = {
-      apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
+      apiKey: "AIzaSyDX_nWQFuENt8U0GZE_7bUxcEpL2-qsvZY",
       authDomain: "gunnpolo.firebaseapp.com",
       databaseURL: "https://gunnpolo-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "gunnpolo",
-      appId: "REPLACE_WITH_FIREBASE_WEB_APP_ID"
+      appId: "1:963084316522:web:3c336dc27db487e1793f13"
     };
 
     const colours = [
@@ -348,13 +332,12 @@
             <output class="rating-value" for="rating-${colour.key}">5</output>
             <input id="rating-${colour.key}" type="range" min="1" max="10" step="1" value="5" aria-label="Your rating for ${colour.name}" disabled>
           </div>
-          <button class="submit-rating" type="button" disabled hidden>Submit rating</button>
           <div class="score-stack" aria-live="polite">
             <div class="score-control" data-score-row="other">
-              <span>Other rating</span><output class="score-hidden" data-score="other" aria-label="Vote to reveal the other rating">—</output>
+              <span>Other rating</span><output data-score="other">—</output>
             </div>
             <div class="score-control" data-score-row="average">
-              <span>Average</span><output class="score-hidden" data-score="average" aria-label="Vote to reveal the average rating">—</output>
+              <span>Average</span><output class="score-hidden" data-score="average">—</output>
             </div>
           </div>
         </div>`;
@@ -372,15 +355,7 @@
         output.value = input.value;
         output.textContent = input.value;
       });
-      input.addEventListener("change", () => {
-        const scores = votesByColour[colour.key] || {};
-        if (selectedPerson && Number.isInteger(scores[selectedPerson])) {
-          saveRating(colour, Number(input.value));
-        }
-      });
-      card.querySelector(".submit-rating").addEventListener("click", () => {
-        saveRating(colour, Number(input.value));
-      });
+      input.addEventListener("change", () => saveRating(colour, Number(input.value)));
       list.append(card);
       cards.set(colour.key, card);
     }
@@ -402,7 +377,6 @@
         const ownOutput = card.querySelector(".rating-value");
         const otherRow = card.querySelector('[data-score-row="other"]');
         const averageRow = card.querySelector('[data-score-row="average"]');
-        const submitButton = card.querySelector(".submit-rating");
 
         if (hasOwnVote || resetDrafts) {
           input.value = hasOwnVote ? ownScore : 5;
@@ -411,13 +385,12 @@
         }
         const otherOutput = otherRow.querySelector("output");
         const averageOutput = averageRow.querySelector("output");
-        otherOutput.textContent = Number.isInteger(otherScore) ? otherScore : (hasOwnVote ? "—" : "??");
+        otherOutput.textContent = hasOwnVote
+          ? Number.isInteger(otherScore) ? otherScore : "None yet"
+          : Number.isInteger(otherScore) ? "Rate to view" : "None yet";
         averageOutput.textContent = hasOwnVote ? average : "??";
-        otherOutput.classList.toggle("score-hidden", !hasOwnVote);
         averageOutput.classList.toggle("score-hidden", !hasOwnVote);
         input.disabled = !database || !selectedPerson;
-        submitButton.hidden = !database || !selectedPerson || hasOwnVote;
-        submitButton.disabled = !database || !selectedPerson;
       }
     }
 
