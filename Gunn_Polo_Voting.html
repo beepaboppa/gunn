@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f1">
+  <title>Gunn Polo Colour Voting</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #242321;
+      background: #f5f4f1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 14px max(16px, calc((100vw - 760px) / 2));
+      border-bottom: 1px solid #d5d1c9;
+      background: rgba(245, 244, 241, .96);
+      backdrop-filter: blur(8px);
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.2;
+    }
+
+    .back-link {
+      flex: 0 0 auto;
+      padding: 9px 12px;
+      border: 1px solid #c9c5bd;
+      border-radius: 999px;
+      color: inherit;
+      background: #fff;
+      font-size: 13px;
+      text-decoration: none;
+    }
+
+    #connection-status {
+      max-width: 760px;
+      margin: 9px auto 0;
+      color: #55524c;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    #connection-status[data-error="true"] { color: #a32121; }
+
+    main {
+      display: grid;
+      gap: 14px;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .setup-note {
+      padding: 12px 14px;
+      border: 1px solid #ded9cf;
+      border-radius: 12px;
+      background: #fff;
+      color: #55524c;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .colour-card {
+      display: grid;
+      grid-template-columns: minmax(100px, 144px) minmax(0, 1fr);
+      gap: 14px;
+      padding: 12px;
+      border: 1px solid #d5d1c9;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
+    }
+
+    .colour-photo {
+      display: block;
+      width: 100%;
+      height: 190px;
+      border-radius: 9px;
+      background: #f0efec;
+      object-fit: cover;
+      object-position: center 26%;
+    }
+
+    .colour-info {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 13px;
+    }
+
+    .colour-name {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: .02em;
+    }
+
+    .rating-control {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 13px;
+    }
+
+    .rating-control label { font-weight: 700; }
+
+    .rating-value {
+      min-width: 2.2em;
+      color: #1d5b47;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-height: 32px;
+      margin: 0;
+      accent-color: #1d5b47;
+      cursor: pointer;
+    }
+
+    input[type="range"]:disabled { cursor: not-allowed; }
+
+    .score-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 12px;
+      padding-top: 10px;
+      border-top: 1px solid #ece9e3;
+      color: #55524c;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .score-line b {
+      color: #242321;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 480px) {
+      header { padding: 12px 14px; }
+      main { gap: 10px; padding: 12px; }
+      .colour-card {
+        grid-template-columns: 104px minmax(0, 1fr);
+        gap: 11px;
+        padding: 10px;
+      }
+      .colour-photo { height: 156px; }
+      .colour-info { gap: 10px; }
+      .colour-name { font-size: 16px; }
+      .score-line { gap: 3px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-row">
+      <h1>Gunn Polo Votes</h1>
+      <a class="back-link" href="./index.html">Back to Gallery</a>
+    </div>
+    <p id="connection-status" role="status" aria-live="polite">Connecting to Firebase…</p>
+  </header>
+
+  <main>
+    <div class="setup-note" id="setup-note">
+      The live voting connection needs the Firebase web app configuration and Realtime Database URL.
+      Enable Anonymous sign-in in Firebase Authentication. Only the first two participants can join.
+    </div>
+    <section id="colour-list" aria-label="Rate selected polo colours"></section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getDatabase,
+      get,
+      onValue,
+      ref,
+      runTransaction,
+      set
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
+      authDomain: "gunnpolo.firebaseapp.com",
+      databaseURL: "https://gunnpolo-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "gunnpolo",
+      appId: "REPLACE_WITH_FIREBASE_WEB_APP_ID"
+    };
+
+    const colours = [
+      { name: "ICE", key: "ice", image: "KP0005_ICE_FT_LGE.jpg" },
+      { name: "OAT", key: "oat", image: "KP0005_OAT_FT_LGE.jpg" },
+      { name: "COCONUT", key: "coconut", image: "KP0005_COCONUT_FT_LGE.jpg" },
+      { name: "DEW", key: "dew", image: "KP0005_DEW_FT_LGE.jpg" },
+      { name: "SAGE", key: "sage", image: "KP0005_SAGE_FT_LGE.jpg" },
+      { name: "GLACIER", key: "glacier", image: "KP0005_GLACIER_FT_LGE.jpg" },
+      { name: "DARK PETROL", key: "dark-petrol", image: "KP0005_DARK-PETROL_FT_LGE.jpg" }
+    ];
+
+    const list = document.querySelector("#colour-list");
+    const status = document.querySelector("#connection-status");
+    const setupNote = document.querySelector("#setup-note");
+    const cards = new Map();
+    let database;
+    let participantSlot;
+
+    function showStatus(message, isError) {
+      status.textContent = message;
+      status.dataset.error = isError ? "true" : "false";
+    }
+
+    function makeCard(colour) {
+      const card = document.createElement("article");
+      card.className = "colour-card";
+      card.innerHTML = `
+        <img class="colour-photo" src="./assets/${colour.image}" alt="${colour.name} polo">
+        <div class="colour-info">
+          <h2 class="colour-name">${colour.name}</h2>
+          <div class="rating-control">
+            <label for="rating-${colour.key}">Your rating</label>
+            <output class="rating-value" for="rating-${colour.key}">5</output>
+            <input id="rating-${colour.key}" type="range" min="1" max="10" step="1" value="5" aria-label="Your rating for ${colour.name}" disabled>
+          </div>
+          <div class="score-line" aria-live="polite">
+            <span>You: <b data-score="you">—</b></span>
+            <span>Other: <b data-score="other">—</b></span>
+            <span>Average: <b data-score="average">—</b></span>
+          </div>
+        </div>`;
+
+      const input = card.querySelector("input");
+      const output = card.querySelector("output");
+      input.addEventListener("input", () => {
+        output.value = input.value;
+        output.textContent = input.value;
+      });
+      input.addEventListener("change", () => saveRating(colour, Number(input.value)));
+      list.append(card);
+      cards.set(colour.key, card);
+    }
+
+    function renderScores(votes) {
+      for (const colour of colours) {
+        const card = cards.get(colour.key);
+        const scores = votes[colour.key] || {};
+        const ownScore = scores[String(participantSlot)];
+        const otherScore = scores[String(participantSlot === 1 ? 2 : 1)];
+        const available = [ownScore, otherScore].filter(Number.isInteger);
+        const average = available.length
+          ? (available.reduce((total, score) => total + score, 0) / available.length).toFixed(1).replace(/\.0$/, "")
+          : "—";
+
+        card.querySelector('[data-score="you"]').textContent = Number.isInteger(ownScore) ? ownScore : "—";
+        card.querySelector('[data-score="other"]').textContent = Number.isInteger(otherScore) ? otherScore : "—";
+        card.querySelector('[data-score="average"]').textContent = average;
+        if (Number.isInteger(ownScore)) {
+          const input = card.querySelector("input");
+          input.value = ownScore;
+          card.querySelector("output").value = ownScore;
+          card.querySelector("output").textContent = ownScore;
+        }
+      }
+    }
+
+    async function claimParticipantSlot(uid) {
+      const slotsRef = ref(database, "participants");
+      const currentSlots = (await getParticipantSlots(slotsRef)) || {};
+      for (const slot of [1, 2]) {
+        if (currentSlots[String(slot)] === uid) return slot;
+      }
+
+      for (const slot of [1, 2]) {
+        if (currentSlots[String(slot)]) continue;
+        const claim = await runTransaction(
+          ref(database, `participants/${slot}`),
+          currentValue => currentValue === null ? uid : undefined,
+          { applyLocally: false }
+        );
+        if (claim.committed && claim.snapshot.val() === uid) return slot;
+        const latestSlots = (await getParticipantSlots(slotsRef)) || {};
+        for (const existingSlot of [1, 2]) {
+          if (latestSlots[String(existingSlot)] === uid) return existingSlot;
+        }
+      }
+      throw new Error("Both participant places are already taken.");
+    }
+
+    async function getParticipantSlots(slotsRef) {
+      const snapshot = await get(slotsRef);
+      return snapshot.val();
+    }
+
+    async function saveRating(colour, score) {
+      if (!participantSlot || !database) return;
+      try {
+        await set(ref(database, `votes/${colour.key}/${participantSlot}`), score);
+        showStatus("Your vote is saved. Scores update live.", false);
+      } catch (error) {
+        showStatus(`Could not save your vote: ${error.message}`, true);
+      }
+    }
+
+    for (const colour of colours) makeCard(colour);
+
+    const configReady = firebaseConfig.apiKey.startsWith("AIza")
+      && firebaseConfig.databaseURL.startsWith("https://")
+      && !firebaseConfig.appId.startsWith("REPLACE_");
+
+    if (!configReady) {
+      showStatus("Firebase configuration is not set yet.", true);
+    } else {
+      setupNote.hidden = true;
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      database = getDatabase(app);
+
+      signInAnonymously(auth).then(async credential => {
+        participantSlot = await claimParticipantSlot(credential.user.uid);
+        for (const input of document.querySelectorAll('input[type="range"]')) input.disabled = false;
+        showStatus(`Connected as participant ${participantSlot}. Scores update live.`, false);
+        onValue(ref(database, "votes"), snapshot => {
+          renderScores(snapshot.val() || {});
+        }, error => {
+          showStatus(`Could not read live votes: ${error.message}`, true);
+        });
+      }).catch(error => {
+        showStatus(`Firebase connection failed: ${error.message}`, true);
+      });
+    }
+  </script>
+</body>
+</html>
