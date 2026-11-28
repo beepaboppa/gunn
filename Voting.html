@@ -199,6 +199,13 @@
 
     .rating-control label { font-weight: 700; }
 
+    .rating-control.is-unrated label,
+    .rating-control.is-unrated .rating-value {
+      color: #99968f;
+    }
+
+    .rating-control.is-unrated input[type="range"] { accent-color: #aaa7a0; }
+
     .rating-value,
     .score-control output {
       min-width: 2.2em;
@@ -309,6 +316,7 @@
     const largePhoto = document.querySelector("#large-photo");
     const cards = new Map();
     const voterNames = { zak: "Zak", gul: "Gul ❤️" };
+    const touchedRatings = new Set();
     let database;
     let selectedPerson;
     let votesByColour = {};
@@ -329,8 +337,8 @@
           <h2 class="colour-name">${colour.name}</h2>
           <div class="rating-control">
             <label for="rating-${colour.key}">Your rating</label>
-            <output class="rating-value" for="rating-${colour.key}">5</output>
-            <input id="rating-${colour.key}" type="range" min="1" max="10" step="1" value="5" aria-label="Your rating for ${colour.name}" disabled>
+            <output class="rating-value" for="rating-${colour.key}">3</output>
+            <input id="rating-${colour.key}" type="range" min="1" max="5" step="1" value="3" aria-label="Your rating for ${colour.name}" disabled>
           </div>
           <div class="score-stack" aria-live="polite">
             <div class="score-control" data-score-row="other">
@@ -351,7 +359,10 @@
 
       const input = card.querySelector("input");
       const output = card.querySelector("output");
+      const ratingControl = card.querySelector(".rating-control");
       input.addEventListener("input", () => {
+        if (selectedPerson) touchedRatings.add(`${selectedPerson}:${colour.key}`);
+        ratingControl.classList.remove("is-unrated");
         output.value = input.value;
         output.textContent = input.value;
       });
@@ -368,21 +379,26 @@
         const ownScore = selectedPerson ? scores[selectedPerson] : undefined;
         const otherPerson = selectedPerson === "zak" ? "gul" : "zak";
         const otherScore = selectedPerson ? scores[otherPerson] : undefined;
-        const hasOwnVote = Number.isInteger(ownScore) && ownScore >= 1 && ownScore <= 10;
-        const available = [ownScore, otherScore].filter(score => Number.isInteger(score) && score >= 1 && score <= 10);
+        const hasOwnVote = Number.isInteger(ownScore) && ownScore >= 1 && ownScore <= 5;
+        const available = [ownScore, otherScore].filter(score => Number.isInteger(score) && score >= 1 && score <= 5);
         const average = available.length
           ? (available.reduce((total, score) => total + score, 0) / available.length).toFixed(1).replace(/\.0$/, "")
           : "—";
         const input = card.querySelector('input[type="range"]');
+        const ratingControl = card.querySelector(".rating-control");
         const ownOutput = card.querySelector(".rating-value");
         const otherRow = card.querySelector('[data-score-row="other"]');
         const averageRow = card.querySelector('[data-score-row="average"]');
 
         if (hasOwnVote || resetDrafts) {
-          input.value = hasOwnVote ? ownScore : 5;
+          input.value = hasOwnVote ? ownScore : 3;
           ownOutput.value = input.value;
           ownOutput.textContent = input.value;
         }
+        ratingControl.classList.toggle(
+          "is-unrated",
+          !hasOwnVote && (!selectedPerson || !touchedRatings.has(`${selectedPerson}:${colour.key}`))
+        );
         const otherOutput = otherRow.querySelector("output");
         const averageOutput = averageRow.querySelector("output");
         otherOutput.textContent = hasOwnVote
@@ -406,6 +422,7 @@
 
     identityInputs.forEach(input => {
       input.addEventListener("change", () => {
+        touchedRatings.clear();
         selectedPerson = input.value;
         renderScores(votesByColour, true);
         if (database) {
