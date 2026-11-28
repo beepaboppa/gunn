@@ -384,7 +384,8 @@
       { name: "DEW", key: "dew", image: "KP0005_DEW_FT_LGE.jpg" },
       { name: "SAGE", key: "sage", image: "KP0005_SAGE_FT_LGE.jpg" },
       { name: "GLACIER", key: "glacier", image: "KP0005_GLACIER_FT_LGE.jpg" },
-      { name: "DARK PETROL", key: "dark-petrol", image: "KP0005_DARK-PETROL_FT_LGE.jpg" }
+      { name: "DARK PETROL", key: "dark-petrol", image: "KP0005_DARK-PETROL_FT_LGE.jpg" },
+      { name: "ECLIPSE", key: "eclipse", image: "KP0005_ECLIPSE_FT_LGE.jpg" }
     ];
 
     const list = document.querySelector("#colour-list");
@@ -395,15 +396,36 @@
     const largePhoto = document.querySelector("#large-photo");
     const cards = new Map();
     const voterNames = { zak: "Zak", gul: "Gul ❤️" };
+    const voterStorageKey = "gunn-polo-voting-selected-person";
     const touchedRatings = new Set();
     let database;
     let selectedPerson;
+    let voterStorageError;
     let votesByColour = {};
     let showingResults = false;
 
     function showStatus(message, isError) {
       status.textContent = message;
       status.dataset.error = isError ? "true" : "false";
+    }
+
+    function restoreSelectedPerson() {
+      try {
+        const savedPerson = localStorage.getItem(voterStorageKey);
+        if (savedPerson === "zak" || savedPerson === "gul") selectedPerson = savedPerson;
+        for (const input of identityInputs) input.checked = input.value === selectedPerson;
+      } catch (error) {
+        voterStorageError = `Could not restore your selected name: ${error.message}`;
+      }
+    }
+
+    function rememberSelectedPerson(person) {
+      try {
+        localStorage.setItem(voterStorageKey, person);
+        voterStorageError = undefined;
+      } catch (error) {
+        voterStorageError = `Could not save your selected name: ${error.message}`;
+      }
     }
 
     function averageScore(scores) {
@@ -553,14 +575,19 @@
       input.addEventListener("change", () => {
         touchedRatings.clear();
         selectedPerson = input.value;
+        rememberSelectedPerson(selectedPerson);
         renderScores(votesByColour, true);
-        if (database) {
+        if (voterStorageError) {
+          showStatus(voterStorageError, true);
+        } else if (database) {
           showStatus(`Connected as ${voterNames[selectedPerson]}. Scores update live.`, false);
         } else {
           showStatus("Firebase configuration is not set yet.", true);
         }
       });
     });
+
+    restoreSelectedPerson();
 
     resultsToggle.addEventListener("click", () => {
       showingResults = !showingResults;
@@ -584,18 +611,22 @@
       && !firebaseConfig.appId.startsWith("REPLACE_");
 
     if (!configReady) {
-      showStatus("Firebase configuration is not set yet.", true);
+      showStatus(voterStorageError || "Firebase configuration is not set yet.", true);
     } else {
       const app = initializeApp(firebaseConfig);
       database = getDatabase(app);
       onValue(ref(database, "votes"), snapshot => {
         renderScores(snapshot.val() || {}, false);
-        showStatus(
-          selectedPerson
-            ? `Connected as ${voterNames[selectedPerson]}. Scores update live.`
-            : "Connected. Choose your name to start voting.",
-          false
-        );
+        if (voterStorageError) {
+          showStatus(voterStorageError, true);
+        } else {
+          showStatus(
+            selectedPerson
+              ? `Connected as ${voterNames[selectedPerson]}. Scores update live.`
+              : "Connected. Choose your name to start voting.",
+            false
+          );
+        }
       }, error => {
         showStatus(`Could not read live votes: ${error.message}`, true);
       });
