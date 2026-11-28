@@ -104,8 +104,8 @@
     .colour-card {
       display: grid;
       grid-template-columns: minmax(100px, 144px) minmax(0, 1fr);
-      gap: 14px;
-      padding: 12px;
+      gap: 10px;
+      padding: 8px;
       border: 1px solid #d5d1c9;
       border-radius: 14px;
       background: #fff;
@@ -180,7 +180,7 @@
       min-width: 0;
       flex-direction: column;
       justify-content: center;
-      gap: 13px;
+      gap: 6px;
     }
 
     .colour-name {
@@ -193,7 +193,7 @@
       display: grid;
       grid-template-columns: 1fr auto;
       align-items: center;
-      gap: 8px 12px;
+      gap: 4px 12px;
       font-size: 13px;
     }
 
@@ -217,15 +217,15 @@
 
     .score-stack {
       display: grid;
-      gap: 8px;
+      gap: 4px;
     }
 
     .score-control {
       display: grid;
       grid-template-columns: 1fr auto;
       align-items: center;
-      gap: 8px 12px;
-      padding-top: 8px;
+      gap: 4px 12px;
+      padding-top: 4px;
       border-top: 1px solid #ece9e3;
       font-size: 13px;
     }
@@ -236,10 +236,87 @@
       user-select: none;
     }
 
+    .score-range {
+      grid-column: 1 / -1;
+      width: 100%;
+      height: 24px;
+      min-height: 24px;
+      margin: 0;
+      padding: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      cursor: default;
+      pointer-events: none;
+      --range-fill: 0%;
+    }
+
+    .score-control .score-range {
+      height: 20px;
+      min-height: 20px;
+    }
+
+    .score-range::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #1d5b47 var(--range-fill), #dedbd5 var(--range-fill));
+    }
+
+    .score-range::-webkit-slider-thumb {
+      width: 16px;
+      height: 16px;
+      margin-top: -5px;
+      appearance: none;
+      -webkit-appearance: none;
+      border: 0;
+      border-radius: 50%;
+      background: #1d5b47;
+    }
+
+    .score-range::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #dedbd5;
+    }
+
+    .score-range::-moz-range-progress {
+      height: 6px;
+      border-radius: 999px;
+      background: #1d5b47;
+    }
+
+    .score-range::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border: 0;
+      border-radius: 50%;
+      background: #1d5b47;
+    }
+
+    .score-range.is-empty::-webkit-slider-thumb { visibility: hidden; }
+    .score-range.is-empty::-moz-range-thumb { visibility: hidden; }
+
+    .score-range.score-hidden {
+      filter: blur(4px);
+      opacity: .6;
+    }
+
+    .results-toggle {
+      justify-self: start;
+      padding: 9px 14px;
+      border: 1px solid #1d5b47;
+      border-radius: 999px;
+      background: #1d5b47;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     input[type="range"] {
       grid-column: 1 / -1;
       width: 100%;
-      min-height: 32px;
+      min-height: 24px;
       margin: 0;
       accent-color: #1d5b47;
       cursor: pointer;
@@ -254,11 +331,11 @@
       .identity-option { padding: 6px 8px; }
       .colour-card {
         grid-template-columns: 104px minmax(0, 1fr);
-        gap: 11px;
-        padding: 10px;
+        gap: 8px;
+        padding: 7px;
       }
       .colour-photo { height: 156px; }
-      .colour-info { gap: 10px; }
+      .colour-info { gap: 5px; }
       .colour-name { font-size: 16px; }
     }
   </style>
@@ -278,6 +355,7 @@
   </header>
 
   <main>
+    <button class="results-toggle" id="results-toggle" type="button" aria-pressed="false">Show results</button>
     <section id="colour-list" aria-label="Rate selected polo colours"></section>
   </main>
 
@@ -312,6 +390,7 @@
     const list = document.querySelector("#colour-list");
     const status = document.querySelector("#connection-status");
     const identityInputs = document.querySelectorAll('input[name="voter"]');
+    const resultsToggle = document.querySelector("#results-toggle");
     const photoDialog = document.querySelector("#photo-dialog");
     const largePhoto = document.querySelector("#large-photo");
     const cards = new Map();
@@ -320,10 +399,49 @@
     let database;
     let selectedPerson;
     let votesByColour = {};
+    let showingResults = false;
 
     function showStatus(message, isError) {
       status.textContent = message;
       status.dataset.error = isError ? "true" : "false";
+    }
+
+    function averageScore(scores) {
+      const available = ["zak", "gul"].map(person => scores[person])
+        .filter(score => Number.isInteger(score) && score >= 1 && score <= 5);
+      return available.length
+        ? available.reduce((total, score) => total + score, 0) / available.length
+        : null;
+    }
+
+    function setRangeValue(range, score) {
+      if (score === null) {
+        range.value = "1";
+        range.classList.add("is-empty");
+        range.style.setProperty("--range-fill", "0%");
+        return;
+      }
+
+      range.value = String(score);
+      range.classList.remove("is-empty");
+      range.style.setProperty("--range-fill", `${((score - 1) / 4) * 100}%`);
+    }
+
+    function orderCardsByAverage() {
+      const ordered = showingResults
+        ? colours.map((colour, index) => ({
+          colour,
+          index,
+          average: averageScore(votesByColour[colour.key] || {})
+        })).sort((a, b) => {
+          if (a.average === null && b.average === null) return a.index - b.index;
+          if (a.average === null) return 1;
+          if (b.average === null) return -1;
+          return b.average - a.average || a.index - b.index;
+        }).map(item => item.colour)
+        : colours;
+
+      for (const colour of ordered) list.append(cards.get(colour.key));
     }
 
     function makeCard(colour) {
@@ -342,10 +460,12 @@
           </div>
           <div class="score-stack" aria-live="polite">
             <div class="score-control" data-score-row="other">
-              <span>Other rating</span><output data-score="other">—</output>
+              <span data-score-label="other">Other rating</span><output data-score="other">—</output>
+              <input class="score-range is-empty" type="range" min="1" max="5" step="1" value="1" disabled aria-label="Other rating for ${colour.name}">
             </div>
             <div class="score-control" data-score-row="average">
               <span>Average</span><output class="score-hidden" data-score="average">—</output>
+              <input class="score-range is-empty score-hidden" type="range" min="1" max="5" step="0.1" value="1" disabled aria-label="Average rating for ${colour.name}">
             </div>
           </div>
         </div>`;
@@ -380,15 +500,19 @@
         const otherPerson = selectedPerson === "zak" ? "gul" : "zak";
         const otherScore = selectedPerson ? scores[otherPerson] : undefined;
         const hasOwnVote = Number.isInteger(ownScore) && ownScore >= 1 && ownScore <= 5;
-        const available = [ownScore, otherScore].filter(score => Number.isInteger(score) && score >= 1 && score <= 5);
-        const average = available.length
-          ? (available.reduce((total, score) => total + score, 0) / available.length).toFixed(1).replace(/\.0$/, "")
-          : "—";
+        const hasOtherVote = Number.isInteger(otherScore) && otherScore >= 1 && otherScore <= 5;
+        const average = averageScore(scores);
+        const averageText = average === null ? "—" : average.toFixed(1).replace(/\.0$/, "");
         const input = card.querySelector('input[type="range"]');
         const ratingControl = card.querySelector(".rating-control");
         const ownOutput = card.querySelector(".rating-value");
         const otherRow = card.querySelector('[data-score-row="other"]');
         const averageRow = card.querySelector('[data-score-row="average"]');
+        const otherRange = otherRow.querySelector(".score-range");
+        const averageRange = averageRow.querySelector(".score-range");
+        otherRow.querySelector('[data-score-label="other"]').textContent = selectedPerson
+          ? `${voterNames[otherPerson]}'s rating`
+          : "Other rating";
 
         if (hasOwnVote || resetDrafts) {
           input.value = hasOwnVote ? ownScore : 3;
@@ -402,12 +526,17 @@
         const otherOutput = otherRow.querySelector("output");
         const averageOutput = averageRow.querySelector("output");
         otherOutput.textContent = hasOwnVote
-          ? Number.isInteger(otherScore) ? otherScore : "None yet"
-          : Number.isInteger(otherScore) ? "Rate to view" : "None yet";
-        averageOutput.textContent = hasOwnVote ? average : "??";
+          ? hasOtherVote ? otherScore : "None yet"
+          : hasOtherVote ? "Rate to view" : "None yet";
+        averageOutput.textContent = hasOwnVote ? averageText : "??";
+        setRangeValue(otherRange, hasOtherVote ? otherScore : null);
+        setRangeValue(averageRange, average);
+        otherRange.classList.toggle("score-hidden", !hasOwnVote && hasOtherVote);
         averageOutput.classList.toggle("score-hidden", !hasOwnVote);
+        averageRange.classList.toggle("score-hidden", !hasOwnVote && average !== null);
         input.disabled = !database || !selectedPerson;
       }
+      if (showingResults) orderCardsByAverage();
     }
 
     async function saveRating(colour, score) {
@@ -431,6 +560,13 @@
           showStatus("Firebase configuration is not set yet.", true);
         }
       });
+    });
+
+    resultsToggle.addEventListener("click", () => {
+      showingResults = !showingResults;
+      resultsToggle.textContent = showingResults ? "Back to voting" : "Show results";
+      resultsToggle.setAttribute("aria-pressed", String(showingResults));
+      orderCardsByAverage();
     });
 
     for (const colour of colours) makeCard(colour);
